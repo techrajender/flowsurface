@@ -130,7 +130,13 @@ impl TimeAndSales {
                     size_in_quote_ccy,
                 );
 
-                if trade_size_value >= size_filter {
+                let in_range = if let Some(max_filter) = self.config.trade_size_filter_max {
+                    trade_size_value >= size_filter && trade_size_value <= max_filter
+                } else {
+                    trade_size_value >= size_filter
+                };
+                
+                if in_range {
                     self.max_filtered_qty = self.max_filtered_qty.max(trade_display.qty);
                 }
 
@@ -231,7 +237,12 @@ impl TimeAndSales {
                         t.display.price,
                         size_in_quote_ccy,
                     );
-                    trade_size >= size_filter
+                    let min_filter = size_filter;
+                    if let Some(max_filter) = self.config.trade_size_filter_max {
+                        trade_size >= min_filter && trade_size <= max_filter
+                    } else {
+                        trade_size >= min_filter
+                    }
                 })
                 .map(|e| e.display.qty)
                 .fold(0.0, f32::max);
@@ -456,7 +467,12 @@ impl canvas::Program<Message> for TimeAndSales {
                         t.display.price,
                         size_in_quote_ccy,
                     );
-                    trade_size >= self.config.trade_size_filter
+                    let min_filter = self.config.trade_size_filter;
+                    if let Some(max_filter) = self.config.trade_size_filter_max {
+                        trade_size >= min_filter && trade_size <= max_filter
+                    } else {
+                        trade_size >= min_filter
+                    }
                 })
                 .rev()
                 .skip(start_index)

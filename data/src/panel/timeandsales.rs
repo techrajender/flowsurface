@@ -10,6 +10,8 @@ const TRADE_RETENTION_MS: u64 = 120_000;
 #[derive(Debug, Copy, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     pub trade_size_filter: f32,
+    #[serde(default)]
+    pub trade_size_filter_max: Option<f32>,
     #[serde(default = "default_buffer_filter")]
     pub trade_retention: Duration,
     #[serde(deserialize_with = "ok_or_default", default)]
@@ -20,6 +22,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             trade_size_filter: 0.0,
+            trade_size_filter_max: None,
             trade_retention: Duration::from_millis(TRADE_RETENTION_MS),
             stacked_bar: StackedBar::Compact(StackedBarRatio::default()).into(),
         }

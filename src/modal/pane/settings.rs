@@ -275,31 +275,70 @@ pub fn timesales_cfg_view<'a>(
     pane: pane_grid::Pane,
 ) -> Element<'a, Message> {
     let trade_size_column = {
-        let filter = cfg.trade_size_filter;
-        let slider = labeled_slider(
-            "Trade",
-            0.0..=50000.0,
-            filter,
+        let min_filter = cfg.trade_size_filter;
+        let max_filter = cfg.trade_size_filter_max.unwrap_or(1_000_000.0);
+        
+        let min_slider = labeled_slider(
+            "Min",
+            0.0..=1_000_000.0,
+            min_filter,
             move |value| {
+                // Ensure min doesn't exceed max when max is set
+                let current_max = cfg.trade_size_filter_max.unwrap_or(1_000_000.0);
+                let clamped_value = value.min(current_max);
                 Message::VisualConfigChanged(
                     pane,
                     VisualConfig::TimeAndSales(timeandsales::Config {
-                        trade_size_filter: value,
+                        trade_size_filter: clamped_value,
                         ..cfg
                     }),
                     false,
                 )
             },
-            |value| format!(">${}", format_with_commas(*value)),
+            |value| format!("≥${}", format_with_commas(*value)),
+            Some(500.0),
+        );
+        
+        let max_slider = labeled_slider(
+            "Max",
+            0.0..=1_000_000.0,
+            max_filter,
+            move |value| {
+                // Ensure max is at least min, and treat 1M as "no max"
+                let clamped_value = value.max(cfg.trade_size_filter);
+                Message::VisualConfigChanged(
+                    pane,
+                    VisualConfig::TimeAndSales(timeandsales::Config {
+                        trade_size_filter_max: if clamped_value >= 1_000_000.0 {
+                            None
+                        } else {
+                            Some(clamped_value)
+                        },
+                        ..cfg
+                    }),
+                    false,
+                )
+            },
+            |value| {
+                if *value >= 1_000_000.0 {
+                    "No max".to_string()
+                } else {
+                    format!("≤${}", format_with_commas(*value))
+                }
+            },
             Some(500.0),
         );
 
-        column![text("Size filter").size(14), slider].spacing(8)
+        column![
+            text("Size filter (range)").size(14),
+            min_slider,
+            max_slider
+        ].spacing(8)
     };
 
     let retention_minutes = (cfg.trade_retention.as_secs_f32() / 60.0).max(1.0);
     let retention_slider = {
-        let slider_ui = slider(1.0..=60.0, retention_minutes, move |new_minutes| {
+        let slider_ui = slider(1.0..=1440.0, retention_minutes, move |new_minutes| {
             let mins = new_minutes.round().max(1.0) as u64;
             Message::VisualConfigChanged(
                 pane,
@@ -312,10 +351,21 @@ pub fn timesales_cfg_view<'a>(
         })
         .step(1.0);
 
+        let display_text = {
+            let mins = retention_minutes.round() as u64;
+            if mins >= 1440 {
+                format!("≈ {} day", mins / 1440)
+            } else if mins >= 60 {
+                format!("≈ {} hr", mins / 60)
+            } else {
+                format!("≈ {} min", mins)
+            }
+        };
+
         classic_slider_row(
             text("Keep trades for"),
             slider_ui.into(),
-            Some(text(format!("≈ {} min", retention_minutes.round() as u64)).size(13)),
+            Some(text(display_text).size(13)),
         )
     };
 
